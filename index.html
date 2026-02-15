@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROJ_20_PERCENT | 步数债仪表盘</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background:#0b1220; color:#e5e7eb; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial; }
+    .glass { background: rgba(17,24,39,.68); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(10px); }
+    .glow { box-shadow: 0 0 22px rgba(56,189,248,.35); }
+    .muted { color: rgba(148,163,184,.9); }
+  </style>
+</head>
+
+<body class="p-4 min-h-screen flex flex-col items-center">
+  <div class="max-w-md w-full space-y-6">
+
+    <!-- Header -->
+    <div class="text-center mt-2">
+      <h1 class="text-3xl font-extrabold tracking-tight text-sky-400">PROJ_20_PERCENT</h1>
+      <p class="text-xs uppercase tracking-widest muted mt-1">步数债 / 垃圾食品对冲 / 本地存储</p>
+    </div>
+
+    <!-- Main Progress -->
+    <div class="glass p-6 rounded-2xl">
+      <div class="flex justify-between items-end mb-2">
+        <span class="text-sm font-medium">总进度（按 kcal 债）</span>
+        <span id="percentText" class="text-2xl font-mono text-sky-400">0.00%</span>
+      </div>
+
+      <div class="w-full bg-slate-700/60 rounded-full h-4 overflow-hidden">
+        <div id="progressBar" class="bg-sky-500 h-full transition-all duration-500 glow" style="width:0%"></div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mt-4 text-xs">
+        <div class="muted">
+          剩余热量债: <b id="remainingKcal" class="text-slate-100">0</b> kcal
+        </div>
+        <div class="muted text-right">
+          等价剩余步数: <b id="remainingSteps" class="text-slate-100">0</b> 步
+        </div>
+        <div class="muted">
+          目标：<b id="goalDesc" class="text-slate-100">91 → 83</b>
+        </div>
+        <div class="muted text-right">
+          体重推算: <b id="currentWeight" class="text-slate-100">--</b> kg
+        </div>
+      </div>
+    </div>
+
+    <!-- Period Deltas -->
+    <div class="glass p-4 rounded-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <div class="text-xs font-bold uppercase muted tracking-widest">进度变化（百分比）</div>
+        <div class="text-[10px] muted">今日 / 本周 / 本月</div>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="muted">今日</span>
+            <span id="deltaDayText" class="font-mono text-slate-100">+0.00%</span>
+          </div>
+          <div class="w-full bg-slate-700/60 rounded-full h-2 overflow-hidden">
+            <div id="deltaDayBar" class="bg-sky-500 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="muted">本周</span>
+            <span id="deltaWeekText" class="font-mono text-slate-100">+0.00%</span>
+          </div>
+          <div class="w-full bg-slate-700/60 rounded-full h-2 overflow-hidden">
+            <div id="deltaWeekBar" class="bg-sky-500 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="muted">本月</span>
+            <span id="deltaMonthText" class="font-mono text-slate-100">+0.00%</span>
+          </div>
+          <div class="w-full bg-slate-700/60 rounded-full h-2 overflow-hidden">
+            <div id="deltaMonthBar" class="bg-sky-500 h-full transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="grid grid-cols-2 gap-4">
+      <button id="btnSteps5k" class="glass p-4 rounded-xl hover:bg-sky-900/25 transition">
+        <div class="text-2xl">🏃</div>
+        <div class="text-sm font-bold">+5000 步</div>
+        <div id="steps5kHint" class="text-[10px] text-sky-300/90 font-mono">+0.00%</div>
+      </button>
+
+      <button id="btnSteps10k" class="glass p-4 rounded-xl hover:bg-sky-900/25 transition">
+        <div class="text-2xl">🏃‍♂️</div>
+        <div class="text-sm font-bold">+10000 步</div>
+        <div id="steps10kHint" class="text-[10px] text-sky-300/90 font-mono">+0.00%</div>
+      </button>
+    </div>
+
+    <!-- Junk Food Buttons -->
+    <div class="glass p-4 rounded-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase muted tracking-widest">垃圾食品按钮</h3>
+        <button id="btnAddCustomQuick" class="text-[10px] underline muted hover:text-slate-200">添加自定义按钮</button>
+      </div>
+
+      <div id="foodButtons" class="grid grid-cols-2 gap-3"></div>
+
+      <div id="customButtonsWrap" class="pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-[10px] uppercase muted tracking-widest">我的自定义快捷按钮</div>
+          <button id="btnClearCustom" class="text-[10px] underline text-rose-300/80 hover:text-rose-200">清空自定义按钮</button>
+        </div>
+        <div id="customButtons" class="grid grid-cols-2 gap-3"></div>
+        <div id="customEmpty" class="text-xs muted italic text-center hidden">暂无自定义按钮</div>
+      </div>
+    </div>
+
+    <!-- Manual Input -->
+    <div class="grid grid-cols-2 gap-4">
+      <button id="btnManual" class="glass p-4 rounded-xl hover:bg-slate-700/40 transition">
+        <div class="text-2xl">⌨️</div>
+        <div class="text-sm font-bold">手动录入</div>
+        <div class="text-[10px] muted">名称 + 热量</div>
+      </button>
+
+      <button id="btnUndo" class="glass p-4 rounded-xl hover:bg-rose-900/20 transition">
+        <div class="text-2xl">↩️</div>
+        <div class="text-sm font-bold">撤销上一条</div>
+        <div class="text-[10px] muted">Undo</div>
+      </button>
+    </div>
+
+    <!-- Settings -->
+    <div class="glass p-4 rounded-2xl space-y-3">
+      <h3 class="text-xs font-bold uppercase muted tracking-widest text-center">参数（可调）</h3>
+
+      <div class="grid grid-cols-2 gap-3 text-xs">
+        <label class="space-y-1">
+          <div class="muted">起始体重(kg)</div>
+          <input id="startW" type="number" step="0.1" class="w-full rounded-lg bg-slate-900/60 border border-white/10 p-2" />
+        </label>
+
+        <label class="space-y-1">
+          <div class="muted">目标体重(kg)</div>
+          <input id="targetW" type="number" step="0.1" class="w-full rounded-lg bg-slate-900/60 border border-white/10 p-2" />
+        </label>
+
+        <label class="space-y-1 col-span-2">
+          <div class="muted">10,000 步净消耗(kcal)（你现在默认 360；你觉得更像 350 就改 350）</div>
+          <input id="kcal10k" type="number" step="10" class="w-full rounded-lg bg-slate-900/60 border border-white/10 p-2" />
+        </label>
+      </div>
+
+      <div class="flex justify-between text-[10px] muted">
+        <span>提示：手表常显示“总消耗”，这里用“净消耗”更适合算债。</span>
+        <button id="btnSaveSettings" class="underline hover:text-slate-200">保存</button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="glass p-4 rounded-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-xs font-bold uppercase muted tracking-widest">历史记录</h3>
+        <div class="flex gap-2 text-[10px]">
+          <button class="filter underline muted hover:text-slate-200" data-filter="all">全部</button>
+          <button class="filter underline muted hover:text-slate-200" data-filter="day">今日</button>
+          <button class="filter underline muted hover:text-slate-200" data-filter="week">本周</button>
+          <button class="filter underline muted hover:text-slate-200" data-filter="month">本月</button>
+        </div>
+      </div>
+      <div id="logArea" class="space-y-2 text-xs font-mono"></div>
+
+      <div class="flex justify-between gap-4 pt-2 border-t border-white/10">
+        <button id="btnExport" class="text-[10px] underline muted hover:text-slate-200">导出 JSON</button>
+        <button id="btnImport" class="text-[10px] underline muted hover:text-slate-200">导入 JSON</button>
+        <button id="btnReset"  class="text-[10px] underline text-rose-300/80 hover:text-rose-200">系统重置</button>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+  const STORAGE_KEY = "proj20_state_v2";
+
+  const DEFAULTS = {
+    settings: {
+      startWeight: 91.0,
+      targetWeight: 83.0,
+      kcalPerKgFat: 7700,
+      netKcalPer10kSteps: 360
+    },
+    // 默认垃圾食品：你可以随时改热量（这只是常见量级的“估值”，你也可以按包装标注改）
+    quickFoods: [
+      { id:"milkTea",  emoji:"🧋", name:"珍珠奶茶", kcal:400 },
+      { id:"wings2",   emoji:"🍗", name:"炸鸡翅(2只)", kcal:260 },
+      { id:"blizzard", emoji:"🍨", name:"DQ暴风雪(中杯)", kcal:700 },
+      { id:"scoop",    emoji:"🍦", name:"DQ单球", kcal:200 },
+      { id:"soda350",  emoji:"🥤", name:"含糖汽水350ml", kcal:150 }
+    ],
+    customQuick: [],
+    history: [] // {ts, kind:'steps'|'food'|'manual'|'custom', name, kcalDelta, steps?}
+  };
+
+  let state = loadState();
+  let filterMode = "all";
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULTS);
+      const parsed = JSON.parse(raw);
+      // merge defaults
+      return {
+        ...structuredClone(DEFAULTS),
+        ...parsed,
+        settings: { ...structuredClone(DEFAULTS.settings), ...(parsed.settings||{}) },
+        quickFoods: (parsed.quickFoods && parsed.quickFoods.length ? parsed.quickFoods : structuredClone(DEFAULTS.quickFoods)),
+        customQuick: parsed.customQuick || [],
+        history: parsed.history || []
+      };
+    } catch {
+      return structuredClone(DEFAULTS);
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function nowTs() { return Date.now(); }
+
+  function fmtPct(p) {
+    const s = (p >= 0 ? "+" : "") + p.toFixed(2) + "%";
+    return s;
+  }
+
+  function kcalPerStep() {
+    return (Number(state.settings.netKcalPer10kSteps) || 360) / 10000;
+  }
+
+  function totalDebtKcal() {
+    const sw = Number(state.settings.startWeight) || 91;
+    const tw = Number(state.settings.targetWeight) || 83;
+    const kg = Math.max(0, sw - tw);
+    return kg * (Number(state.settings.kcalPerKgFat) || 7700);
+  }
+
+  function sumKcal(history) {
+    return history.reduce((a, e) => a + (Number(e.kcalDelta) || 0), 0);
+  }
+
+  function startOfDay(d=new Date()) {
+    const x = new Date(d);
+    x.setHours(0,0,0,0);
+    return x.getTime();
+  }
+
+  // Monday as start of week
+  function startOfWeek(d=new Date()) {
+    const x = new Date(d);
+    const day = x.getDay(); // 0 Sun
+    const diff = (day === 0 ? -6 : 1 - day); // move to Monday
+    x.setDate(x.getDate() + diff);
+    x.setHours(0,0,0,0);
+    return x.getTime();
+  }
+
+  function startOfMonth(d=new Date()) {
+    const x = new Date(d);
+    x.setDate(1);
+    x.setHours(0,0,0,0);
+    return x.getTime();
+  }
+
+  function inRange(ts, start, end) {
+    return ts >= start && ts < end;
+  }
+
+  function periodHistory(mode) {
+    const now = new Date();
+    const end = nowTs();
+    if (mode === "day") {
+      const s = startOfDay(now);
+      return state.history.filter(e => inRange(e.ts, s, end));
+    }
+    if (mode === "week") {
+      const s = startOfWeek(now);
+      return state.history.filter(e => inRange(e.ts, s, end));
+    }
+    if (mode === "month") {
+      const s = startOfMonth(now);
+      return state.history.filter(e => inRange(e.ts, s, end));
+    }
+    return state.history;
+  }
+
+  function addEntry(entry) {
+    state.history.push(entry);
+    saveState();
+    updateUI();
+  }
+
+  function addSteps(steps, label="步行") {
+    const s = Math.max(0, Number(steps) || 0);
+    const kcal = s * kcalPerStep(); // positive progress
+    addEntry({
+      ts: nowTs(),
+      kind: "steps",
+      name: `${label} ${s.toLocaleString()} 步`,
+      steps: s,
+      kcalDelta: +kcal
+    });
+  }
+
+  function addFood(kcal, name, kind="food") {
+    const k = Math.max(0, Number(kcal) || 0);
+    addEntry({
+      ts: nowTs(),
+      kind,
+      name,
+      kcalDelta: -k // intake reduces progress
+    });
+  }
+
+  function manualInput() {
+    const name = prompt("名称（例如：麻辣烫/蛋挞/夜宵）");
+    if (!name) return;
+    const kcalStr = prompt("热量（kcal，填正数即可，例如 450）");
+    if (!kcalStr) return;
+    const k = Number(kcalStr);
+    if (!Number.isFinite(k) || k <= 0) return alert("热量需要是正数。");
+
+    const isIntake = confirm("这是【摄入】吗？\n确定=摄入（进度回撤）\n取消=消耗（进度前进）");
+    if (isIntake) addFood(k, name, "manual");
+    else {
+      addEntry({ ts: nowTs(), kind:"manual", name:`消耗：${name}`, kcalDelta:+k });
+    }
+  }
+
+  function addCustomQuick() {
+    const emoji = prompt("表情（可留空，比如 🧋/🍗/🍨）") || "⭐";
+    const name = prompt("按钮名称（例如：奶茶大杯/炸鸡套餐）");
+    if (!name) return;
+    const kcalStr = prompt("热量（kcal，填正数）");
+    if (!kcalStr) return;
+    const k = Number(kcalStr);
+    if (!Number.isFinite(k) || k <= 0) return alert("热量需要是正数。");
+
+    state.customQuick.push({ id: crypto?.randomUUID?.() || String(nowTs()), emoji, name, kcal: k });
+    saveState();
+    updateUI();
+  }
+
+  function clearCustomQuick() {
+    if (!confirm("确定清空所有自定义快捷按钮吗？（不影响历史记录）")) return;
+    state.customQuick = [];
+    saveState();
+    updateUI();
+  }
+
+  function undoLast() {
+    if (!state.history.length) return;
+    const last = state.history[state.history.length - 1];
+    if (!confirm(`撤销上一条？\n${new Date(last.ts).toLocaleString()} | ${last.name}`)) return;
+    state.history.pop();
+    saveState();
+    updateUI();
+  }
+
+  function exportData() {
+    const blob = new Blob([JSON.stringify(state, null, 2)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `proj20_backup_${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function importData() {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json";
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text);
+        // shallow validate
+        if (!parsed || typeof parsed !== "object") throw new Error("bad json");
+        state = {
+          ...structuredClone(DEFAULTS),
+          ...parsed,
+          settings: { ...structuredClone(DEFAULTS.settings), ...(parsed.settings||{}) },
+          quickFoods: parsed.quickFoods?.length ? parsed.quickFoods : structuredClone(DEFAULTS.quickFoods),
+          customQuick: parsed.customQuick || [],
+          history: parsed.history || []
+        };
+        saveState();
+        updateUI();
+        alert("导入成功。");
+      } catch {
+        alert("导入失败：不是有效的备份 JSON。");
+      }
+    };
+    input.click();
+  }
+
+  function resetAll() {
+    if (!confirm("确定重置所有数据吗？（自定义按钮 & 历史记录都会清空）")) return;
+    state = structuredClone(DEFAULTS);
+    saveState();
+    updateUI();
+  }
+
+  function saveSettings() {
+    const sw = Number(document.getElementById("startW").value);
+    const tw = Number(document.getElementById("targetW").value);
+    const k10 = Number(document.getElementById("kcal10k").value);
+
+    if (!Number.isFinite(sw) || !Number.isFinite(tw) || sw <= 0 || tw <= 0) return alert("体重参数不合法。");
+    if (tw >= sw) return alert("目标体重需要小于起始体重。");
+    if (!Number.isFinite(k10) || k10 < 250 || k10 > 700) return alert("10k步净消耗建议在 250–700 kcal 之间。");
+
+    state.settings.startWeight = sw;
+    state.settings.targetWeight = tw;
+    state.settings.netKcalPer10kSteps = k10;
+    saveState();
+    updateUI();
+  }
+
+  function buildFoodButton(food, isCustom=false) {
+    const debt = totalDebtKcal();
+    const p = debt > 0 ? (food.kcal / debt * 100) : 0; // positive number, shown as -p
+    const stepsEq = Math.round(food.kcal / kcalPerStep());
+
+    const btn = document.createElement("button");
+    btn.className = "glass p-3 rounded-xl hover:bg-rose-900/20 transition text-left";
+    btn.innerHTML = `
+      <div class="flex items-center justify-between">
+        <div class="text-xl">${food.emoji || "🍴"}</div>
+        ${isCustom ? `<div class="text-[10px] text-rose-200/70">自定义</div>` : ``}
+      </div>
+      <div class="text-sm font-bold mt-1">${escapeHtml(food.name)}</div>
+      <div class="text-[10px] text-rose-300/90 font-mono mt-1">-${p.toFixed(2)}%  ≈ -${stepsEq.toLocaleString()} 步</div>
+      <div class="text-[10px] muted">-${food.kcal} kcal</div>
+    `;
+    btn.onclick = () => addFood(food.kcal, food.name, isCustom ? "custom" : "food");
+    return btn;
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c)=>({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function updateUI() {
+    const debt = totalDebtKcal();
+    const done = sumKcal(state.history);
+    const pct = debt > 0 ? (done / debt * 100) : 0;
+    const clamped = Math.max(0, Math.min(100, pct));
+
+    document.getElementById("progressBar").style.width = clamped + "%";
+    document.getElementById("percentText").innerText = (pct).toFixed(2) + "%";
+
+    const remaining = Math.max(0, debt - done);
+    document.getElementById("remainingKcal").innerText = Math.round(remaining).toLocaleString();
+    document.getElementById("remainingSteps").innerText = Math.round(remaining / kcalPerStep()).toLocaleString();
+
+    document.getElementById("goalDesc").innerText =
+      `${Number(state.settings.startWeight).toFixed(1)} → ${Number(state.settings.targetWeight).toFixed(1)}`;
+
+    const estWeight = Number(state.settings.startWeight) - (done / (Number(state.settings.kcalPerKgFat)||7700));
+    document.getElementById("currentWeight").innerText = estWeight.toFixed(2);
+
+    // Period deltas
+    const dayDone = sumKcal(periodHistory("day"));
+    const weekDone = sumKcal(periodHistory("week"));
+    const monthDone = sumKcal(periodHistory("month"));
+
+    const dayPct = debt>0 ? dayDone/debt*100 : 0;
+    const weekPct = debt>0 ? weekDone/debt*100 : 0;
+    const monthPct = debt>0 ? monthDone/debt*100 : 0;
+
+    document.getElementById("deltaDayText").innerText = fmtPct(dayPct);
+    document.getElementById("deltaWeekText").innerText = fmtPct(weekPct);
+    document.getElementById("deltaMonthText").innerText = fmtPct(monthPct);
+
+    // bars: show magnitude but cap at 100
+    document.getElementById("deltaDayBar").style.width = Math.min(100, Math.abs(dayPct)) + "%";
+    document.getElementById("deltaWeekBar").style.width = Math.min(100, Math.abs(weekPct)) + "%";
+    document.getElementById("deltaMonthBar").style.width = Math.min(100, Math.abs(monthPct)) + "%";
+
+    // Step button hints
+    const steps5Pct = debt>0 ? ((5000*kcalPerStep())/debt*100) : 0;
+    const steps10Pct = debt>0 ? ((10000*kcalPerStep())/debt*100) : 0;
+    document.getElementById("steps5kHint").innerText = fmtPct(steps5Pct);
+    document.getElementById("steps10kHint").innerText = fmtPct(steps10Pct);
+
+    // Render food buttons
+    const foodWrap = document.getElementById("foodButtons");
+    foodWrap.innerHTML = "";
+    state.quickFoods.forEach(f => foodWrap.appendChild(buildFoodButton(f, false)));
+
+    const customWrap = document.getElementById("customButtons");
+    customWrap.innerHTML = "";
+    const empty = document.getElementById("customEmpty");
+    if (!state.customQuick.length) {
+      empty.classList.remove("hidden");
+    } else {
+      empty.classList.add("hidden");
+      state.customQuick.forEach(f => customWrap.appendChild(buildFoodButton(f, true)));
+    }
+
+    // Render history
+    const logArea = document.getElementById("logArea");
+    const list = periodHistory(filterMode);
+    const shown = list.slice(-12).reverse();
+
+    if (!shown.length) {
+      logArea.innerHTML = `<div class="text-center muted italic">暂无记录</div>`;
+    } else {
+      logArea.innerHTML = shown.map(e => {
+        const pos = (Number(e.kcalDelta)||0) >= 0;
+        const cls = pos ? "text-sky-300" : "text-rose-300";
+        const sign = pos ? "+" : "";
+        const kcalText = `${sign}${(e.kcalDelta||0).toFixed(0)} kcal`;
+        const stepText = e.steps ? ` | ${e.steps.toLocaleString()} 步` : "";
+        return `
+          <div class="flex justify-between items-start border-b border-white/10 pb-2">
+            <div class="pr-2">
+              <div class="${cls}">${escapeHtml(e.name)}</div>
+              <div class="text-[10px] muted">${new Date(e.ts).toLocaleString()}</div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="${cls}">${kcalText}</div>
+              <div class="text-[10px] muted">${stepText}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Fill settings inputs
+    document.getElementById("startW").value = Number(state.settings.startWeight).toFixed(1);
+    document.getElementById("targetW").value = Number(state.settings.targetWeight).toFixed(1);
+    document.getElementById("kcal10k").value = Number(state.settings.netKcalPer10kSteps).toFixed(0);
+  }
+
+  // Wire up buttons
+  document.getElementById("btnSteps5k").onclick = () => addSteps(5000, "步行");
+  document.getElementById("btnSteps10k").onclick = () => addSteps(10000, "步行");
+
+  document.getElementById("btnManual").onclick = manualInput;
+  document.getElementById("btnUndo").onclick = undoLast;
+
+  document.getElementById("btnAddCustomQuick").onclick = addCustomQuick;
+  document.getElementById("btnClearCustom").onclick = clearCustomQuick;
+
+  document.getElementById("btnSaveSettings").onclick = saveSettings;
+
+  document.getElementById("btnExport").onclick = exportData;
+  document.getElementById("btnImport").onclick = importData;
+  document.getElementById("btnReset").onclick = resetAll;
+
+  document.querySelectorAll(".filter").forEach(btn => {
+    btn.onclick = () => {
+      filterMode = btn.dataset.filter;
+      updateUI();
+    };
+  });
+
+  updateUI();
+</script>
+</body>
+</html>
